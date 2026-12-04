@@ -1,7 +1,7 @@
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.enums.authorization_scope import AuthorizationScope
 from app.enums.personal_id_type import PersonalIdType
@@ -16,6 +16,7 @@ ORGANIZATION_NAME_DESCRIPTION = "The name of the organization the client acts on
 CLIENT_NAME_DESCRIPTION = "The human-readable name of the client"
 CLIENT_NAME_MAX_LENGTH = 255
 MATCHED_DOMAIN_DESCRIPTION = "The registered domain that matched one of the presented certificate_domains"
+OIN_TYPE = "oin"
 
 
 class ClientFields(BaseModel):
@@ -49,6 +50,28 @@ class ResolveRequest(BaseModel):
     organization_external_id: Oin = Field(description=EXTERNAL_ID_DESCRIPTION)
     certificate_domains: list[str] = Field(description=DOMAIN_DESCRIPTION)
     certificate_organization_identifier: str = Field(description=ORGANIZATION_IDENTIFIER_DESCRIPTION)
+
+    # The OAuth Service sends external ids (oin:<OIN>). Only OINs are stored until the PRS supports external ids
+    # (gfmodules-coordination-private#1218).
+    @field_validator("organization_external_id", mode="before")
+    @classmethod
+    def strip_oin_type(cls, value: Any) -> Any:
+        if not isinstance(value, str) or ":" not in value:
+            return value
+        identifier_type, _, identifier = value.partition(":")
+        if identifier_type != OIN_TYPE:
+            raise ValueError(f"Unsupported organization identifier type {identifier_type!r}, expected {OIN_TYPE!r}")
+        return identifier
+
+    @field_validator("certificate_organization_identifier", mode="before")
+    @classmethod
+    def strip_certificate_oin_type(cls, value: Any) -> Any:
+        """
+        Other types are passed on as is: they match no stored certificate, so the client is not found.
+        """
+        if isinstance(value, str) and value.startswith(f"{OIN_TYPE}:"):
+            return value.removeprefix(f"{OIN_TYPE}:")
+        return value
 
 
 class ResolveResponse(BaseModel):

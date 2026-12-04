@@ -92,3 +92,60 @@ def test_resolve_invalid_body_returns_422(
     response = api.post(RESOLVE, json=body)
     assert response.status_code == 422
     mock_client_service.resolve.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "organization_external_id, certificate_organization_identifier",
+    [
+        (f"oin:{ORG_OIN}", f"oin:{VALID_OIN.value}"),
+        (ORG_OIN, f"oin:{VALID_OIN.value}"),
+        (f"oin:{ORG_OIN}", VALID_OIN.value),
+    ],
+    ids=["both-typed", "typed-certificate", "typed-organization"],
+)
+def test_resolve_accepts_oin_external_ids(
+    api: TestClient,
+    mock_client_service: MagicMock,
+    organization_external_id: str,
+    certificate_organization_identifier: str,
+) -> None:
+    mock_client_service.resolve.return_value = ResolveResponse(
+        scopes="read", organization_name=TEST_ORG_NAME, matched_domain="Client"
+    )
+    client_id = uuid.uuid4()
+
+    response = api.post(
+        RESOLVE,
+        json=_body(
+            client_id=str(client_id),
+            organization_external_id=organization_external_id,
+            certificate_organization_identifier=certificate_organization_identifier,
+        ),
+    )
+
+    assert response.status_code == 200
+    mock_client_service.resolve.assert_called_once_with(
+        ResolveRequest(
+            client_id=client_id,
+            organization_external_id=Oin(ORG_OIN),
+            certificate_domains=["Client"],
+            certificate_organization_identifier=VALID_OIN.value,
+        )
+    )
+
+
+@pytest.mark.parametrize("organization_external_id", ["ura:12345678", "kvk:12345678", "abc:123", "oin:123"])
+def test_resolve_rejects_other_organization_external_id_types(
+    api: TestClient, mock_client_service: MagicMock, organization_external_id: str
+) -> None:
+    response = api.post(RESOLVE, json=_body(organization_external_id=organization_external_id))
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "organization_external_id"]
+    mock_client_service.resolve.assert_not_called()
+
+
+def test_resolve_passes_other_certificate_identifier_types_on() -> None:
+    request = ResolveRequest.model_validate(_body(certificate_organization_identifier="kvk:12345678"))
+
+    assert request.certificate_organization_identifier == "kvk:12345678"
