@@ -19,8 +19,8 @@ from app.models.client import (
     ClientUpdate,
     ResolveRequest,
 )
-from app.models.oin import Oin
-from tests.conftest import TEST_OIN
+from app.models.external_id import ExternalId
+from tests.conftest import TEST_OIN, TEST_OIN_2
 
 
 def test_create_should_succeed() -> None:
@@ -99,12 +99,12 @@ def test_resolve_request_should_succeed() -> None:
         client_id=client_id,
         organization_external_id=TEST_OIN,
         certificate_domains=["domain"],
-        certificate_organization_identifier="cert_org_id",
+        certificate_organization_identifier=TEST_OIN_2,
     )
     assert model.client_id == client_id
     assert model.organization_external_id == TEST_OIN
     assert model.certificate_domains == ["domain"]
-    assert model.certificate_organization_identifier == "cert_org_id"
+    assert model.certificate_organization_identifier == TEST_OIN_2
 
 
 @pytest.mark.parametrize(
@@ -115,15 +115,15 @@ def test_resolve_request_should_succeed() -> None:
         "certificate_organization_identifier",
     ],
     [
-        (uuid.uuid4(), None, ["domain"], "cert_org_id"),
-        (None, TEST_OIN, ["domain"], "cert_org_id"),
+        (uuid.uuid4(), None, ["domain"], TEST_OIN_2),
+        (None, TEST_OIN, ["domain"], TEST_OIN_2),
     ],
 )
 def test_resolve_request_missing_fields_should_raise(
     client_id: UUID,
-    organization_external_id: Oin,
+    organization_external_id: ExternalId,
     certificate_domains: list[str],
-    certificate_organization_identifier: str,
+    certificate_organization_identifier: ExternalId,
 ) -> None:
     with pytest.raises(ValidationError) as e:
         ResolveRequest(

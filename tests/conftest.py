@@ -32,7 +32,7 @@ from app.enums.authorization_scope import AuthorizationScope
 from app.enums.personal_id_type import PersonalIdType
 from app.logging.events import Log
 from app.models.client import Client
-from app.models.oin import Oin
+from app.models.external_id import ExternalId
 from app.models.organization import Organization
 from app.routers.client import router as client_router
 from app.routers.errors import install_domain_error_handler
@@ -42,9 +42,9 @@ from app.services.certificate import CertificateService
 from app.services.client import ClientService
 from app.services.organization import OrganizationService
 
-TEST_OIN = Oin("00000099000000001000")
-TEST_OIN_2 = Oin("00000099000000002000")
-TEST_EXTERNAL_ID = Oin("00000099000000009000")
+TEST_OIN = ExternalId("oin:00000099000000001000")
+TEST_OIN_2 = ExternalId("oin:00000099000000002000")
+TEST_EXTERNAL_ID = ExternalId("oin:00000099000000009000")
 TEST_ORG_NAME = "Test Organization"
 TEST_COMMON_NAME = "Test Client"
 VALID_OIN = TEST_OIN
@@ -204,7 +204,7 @@ def api(mock_client_service: MagicMock, mock_organization_service: MagicMock) ->
 def make_organization_entity(
     *,
     id: UUID | None = None,
-    external_id: Oin = VALID_OIN,
+    external_id: ExternalId = VALID_OIN,
     name: str = TEST_ORG_NAME,
     scopes: list[AuthorizationScope] = DEFAULT_AUTHORIZATION_SCOPES,
     receive_personal_id_types: list[PersonalIdType] = DEFAULT_RECEIVE_PERSONAL_ID_TYPES,

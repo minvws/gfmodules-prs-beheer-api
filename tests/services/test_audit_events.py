@@ -79,7 +79,7 @@ def test_a_client_lifecycle_is_audited(
     app, siem, event_ids = audited
     organization_id = persisted_organization.id
     certificates = [
-        certificate_service.create_one(organization_id, CertificateFields(organization_identifier=str(oin), domain=d))
+        certificate_service.create_one(organization_id, CertificateFields(organization_identifier=oin, domain=d))
         for oin, d in [(TEST_OIN_2, "b.example.com"), (TEST_OIN, "a.example.com"), (TEST_OIN, "c.example.com")]
     ]
     body: dict[str, Any] = {

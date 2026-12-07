@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from gfmodules.logging import UNSET, ContextField, set_context
 from gfmodules.logging.context import sanitize_free_text
 
-from app.models.oin import Oin
+from app.models.external_id import ExternalId
 
 if TYPE_CHECKING:
     from app.db.models.certificate import CertificateEntity
@@ -27,7 +27,7 @@ CONTEXT_FIELDS: tuple[ContextField, ...] = (
 NAMES: tuple[str, ...] = (REPRESENTED_ORGANIZATION_NAME.name, CLIENT_NAME.name)
 
 
-def set_organization_log_context(identifier: Oin, name: str) -> None:
+def set_organization_log_context(identifier: ExternalId, name: str) -> None:
     set_context(
         {
             REPRESENTED_ORGANIZATION_IDENTIFIER.name: str(identifier),
@@ -38,7 +38,7 @@ def set_organization_log_context(identifier: Oin, name: str) -> None:
 
 def set_client_log_context(name: str, certificates: Iterable["CertificateEntity"]) -> None:
     identifiers = sorted(
-        {certificate.organization_identifier for certificate in certificates if certificate.deleted_at is None}
+        {str(certificate.organization_identifier) for certificate in certificates if certificate.deleted_at is None}
     )
     set_context(
         {

@@ -6,7 +6,7 @@ from sqlalchemy.orm import selectinload
 
 from app.db.models.organization import OrganizationEntity
 from app.db.repository.base import RepositoryBase
-from app.models.oin import Oin
+from app.models.external_id import ExternalId
 
 
 class OrganizationRepository(RepositoryBase):
@@ -26,7 +26,7 @@ class OrganizationRepository(RepositoryBase):
 
     def get_many(
         self,
-        external_id: Oin | None = None,
+        external_id: ExternalId | None = None,
         name: str | None = None,
         include_deleted: bool = False,
     ) -> Sequence[OrganizationEntity]:
