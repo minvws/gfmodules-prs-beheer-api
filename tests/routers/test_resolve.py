@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.models.client import ResolveRequest, ResolveResponse
-from app.models.oin import Oin
+from app.models.external_id import ExternalId
 from tests.conftest import TEST_ORG_NAME, VALID_OIN
 
 RESOLVE = "/clients/resolve"
@@ -42,9 +42,9 @@ def test_resolve_returns_scopes_and_organization_name(
     mock_client_service.resolve.assert_called_once_with(
         ResolveRequest(
             client_id=client_id,
-            organization_external_id=Oin(ORG_OIN),
+            organization_external_id=ExternalId(f"oin:{ORG_OIN}"),
             certificate_domains=["Client"],
-            certificate_organization_identifier=VALID_OIN.value,
+            certificate_organization_identifier=VALID_OIN,
         )
     )
 
@@ -95,19 +95,22 @@ def test_resolve_invalid_body_returns_422(
 
 
 @pytest.mark.parametrize(
-    "organization_external_id, certificate_organization_identifier",
+    "organization_external_id, certificate_organization_identifier, expected_organization, expected_certificate",
     [
-        (f"oin:{ORG_OIN}", f"oin:{VALID_OIN.value}"),
-        (ORG_OIN, f"oin:{VALID_OIN.value}"),
-        (f"oin:{ORG_OIN}", VALID_OIN.value),
+        (f"oin:{ORG_OIN}", VALID_OIN.value, f"oin:{ORG_OIN}", VALID_OIN.value),
+        (ORG_OIN, VALID_OIN.identifier, f"oin:{ORG_OIN}", VALID_OIN.value),
+        ("ura:12345678", "kvk:12345678", "ura:12345678", "kvk:12345678"),
+        ("kvk:12345678", "ura:123", "kvk:12345678", "ura:00000123"),
     ],
-    ids=["both-typed", "typed-certificate", "typed-organization"],
+    ids=["typed-oin", "bare-is-oin", "ura-and-kvk", "kvk-and-padded-ura"],
 )
-def test_resolve_accepts_oin_external_ids(
+def test_resolve_accepts_external_ids(
     api: TestClient,
     mock_client_service: MagicMock,
     organization_external_id: str,
     certificate_organization_identifier: str,
+    expected_organization: str,
+    expected_certificate: str,
 ) -> None:
     mock_client_service.resolve.return_value = ResolveResponse(
         scopes="read", organization_name=TEST_ORG_NAME, matched_domain="Client"
@@ -127,25 +130,20 @@ def test_resolve_accepts_oin_external_ids(
     mock_client_service.resolve.assert_called_once_with(
         ResolveRequest(
             client_id=client_id,
-            organization_external_id=Oin(ORG_OIN),
+            organization_external_id=ExternalId(expected_organization),
             certificate_domains=["Client"],
-            certificate_organization_identifier=VALID_OIN.value,
+            certificate_organization_identifier=ExternalId(expected_certificate),
         )
     )
 
 
-@pytest.mark.parametrize("organization_external_id", ["ura:12345678", "kvk:12345678", "abc:123", "oin:123"])
-def test_resolve_rejects_other_organization_external_id_types(
-    api: TestClient, mock_client_service: MagicMock, organization_external_id: str
+@pytest.mark.parametrize("field", ["organization_external_id", "certificate_organization_identifier"])
+@pytest.mark.parametrize("value", ["abc:12345678", "oin:123", "kvk:1234", "ura:123456789", "12345678"])
+def test_resolve_rejects_invalid_external_ids(
+    api: TestClient, mock_client_service: MagicMock, field: str, value: str
 ) -> None:
-    response = api.post(RESOLVE, json=_body(organization_external_id=organization_external_id))
+    response = api.post(RESOLVE, json=_body(**{field: value}))
 
     assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["body", "organization_external_id"]
+    assert response.json()["detail"][0]["loc"] == ["body", field]
     mock_client_service.resolve.assert_not_called()
-
-
-def test_resolve_passes_other_certificate_identifier_types_on() -> None:
-    request = ResolveRequest.model_validate(_body(certificate_organization_identifier="kvk:12345678"))
-
-    assert request.certificate_organization_identifier == "kvk:12345678"

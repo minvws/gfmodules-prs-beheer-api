@@ -7,7 +7,7 @@ from app.db.models.certificate import CertificateEntity
 from app.db.models.client import ClientEntity
 from app.db.models.organization import OrganizationEntity
 from app.db.repository.base import RepositoryBase
-from app.models.oin import Oin
+from app.models.external_id import ExternalId
 
 
 class ClientRepository(RepositoryBase):
@@ -30,7 +30,7 @@ class ClientRepository(RepositoryBase):
         self,
         client_id: UUID | None = None,
         organization_id: UUID | None = None,
-        organization_external_id: Oin | None = None,
+        organization_external_id: ExternalId | None = None,
         include_deleted: bool = False,
     ) -> Sequence[ClientEntity]:
         stmt = select(ClientEntity)
@@ -49,9 +49,9 @@ class ClientRepository(RepositoryBase):
 
     def get_many_for_certificates(
         self,
-        organization_external_id: Oin,
+        organization_external_id: ExternalId,
         certificate_domains: list[str],
-        certificate_organization_identifier: str,
+        certificate_organization_identifier: ExternalId,
         client_id: UUID,
     ) -> Sequence[ClientEntity]:
         stmt = select(ClientEntity)

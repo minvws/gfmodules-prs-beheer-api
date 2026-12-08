@@ -16,7 +16,7 @@ from app.exceptions import (
 )
 from app.logging import audit
 from app.logging.context import set_organization_log_context
-from app.models.oin import Oin
+from app.models.external_id import ExternalId
 from app.models.organization import Organization, OrganizationCreate, OrganizationUpdate
 from app.utils.datetime import now_utc
 
@@ -77,7 +77,7 @@ class OrganizationService:
 
     def get_many(
         self,
-        external_id: Oin | None = None,
+        external_id: ExternalId | None = None,
         name: str | None = None,
         include_deleted: bool = False,
     ) -> list[Organization]:

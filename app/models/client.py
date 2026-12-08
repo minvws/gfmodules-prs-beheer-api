@@ -1,22 +1,25 @@
-from typing import Annotated, Any
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.enums.authorization_scope import AuthorizationScope
 from app.enums.personal_id_type import PersonalIdType
 from app.models.base import INCLUDE_DELETED_DESCRIPTION, BaseReadFields
-from app.models.oin import Oin
+from app.models.external_id import OinFallbackExternalId
 
 DOMAIN_DESCRIPTION = "The domains from the client certificate's CN and SAN entries"
-ORGANIZATION_IDENTIFIER_DESCRIPTION = "The organization_identifier of the client certificate"
-EXTERNAL_ID_DESCRIPTION = "The external_id of the Client. Currently limited and transformed to OIN"
+ORGANIZATION_IDENTIFIER_DESCRIPTION = (
+    "The organization identifier of the client certificate (oin:, ura: or kvk:). A bare value is an OIN"
+)
+EXTERNAL_ID_DESCRIPTION = (
+    "The external id of the organization the client acts on behalf of (oin:, ura: or kvk:). A bare value is an OIN"
+)
 CLIENT_ID_DESCRIPTION = "The assigned id of the Cient."
 ORGANIZATION_NAME_DESCRIPTION = "The name of the organization the client acts on behalf of"
 CLIENT_NAME_DESCRIPTION = "The human-readable name of the client"
 CLIENT_NAME_MAX_LENGTH = 255
 MATCHED_DOMAIN_DESCRIPTION = "The registered domain that matched one of the presented certificate_domains"
-OIN_TYPE = "oin"
 
 
 class ClientFields(BaseModel):
@@ -47,31 +50,9 @@ class Client(BaseReadFields, ClientFields):
 
 class ResolveRequest(BaseModel):
     client_id: UUID = Field(description=CLIENT_ID_DESCRIPTION)
-    organization_external_id: Oin = Field(description=EXTERNAL_ID_DESCRIPTION)
+    organization_external_id: OinFallbackExternalId = Field(description=EXTERNAL_ID_DESCRIPTION)
     certificate_domains: list[str] = Field(description=DOMAIN_DESCRIPTION)
-    certificate_organization_identifier: str = Field(description=ORGANIZATION_IDENTIFIER_DESCRIPTION)
-
-    # The OAuth Service sends external ids (oin:<OIN>). Only OINs are stored until the PRS supports external ids
-    # (gfmodules-coordination-private#1218).
-    @field_validator("organization_external_id", mode="before")
-    @classmethod
-    def strip_oin_type(cls, value: Any) -> Any:
-        if not isinstance(value, str) or ":" not in value:
-            return value
-        identifier_type, _, identifier = value.partition(":")
-        if identifier_type != OIN_TYPE:
-            raise ValueError(f"Unsupported organization identifier type {identifier_type!r}, expected {OIN_TYPE!r}")
-        return identifier
-
-    @field_validator("certificate_organization_identifier", mode="before")
-    @classmethod
-    def strip_certificate_oin_type(cls, value: Any) -> Any:
-        """
-        Other types are passed on as is: they match no stored certificate, so the client is not found.
-        """
-        if isinstance(value, str) and value.startswith(f"{OIN_TYPE}:"):
-            return value.removeprefix(f"{OIN_TYPE}:")
-        return value
+    certificate_organization_identifier: OinFallbackExternalId = Field(description=ORGANIZATION_IDENTIFIER_DESCRIPTION)
 
 
 class ResolveResponse(BaseModel):

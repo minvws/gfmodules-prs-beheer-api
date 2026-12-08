@@ -11,13 +11,13 @@ from app.enums.authorization_scope import AuthorizationScope
 from app.enums.personal_id_type import PersonalIdType
 from app.exceptions import OrganizationHasActiveClientsError, OrganizationNotFoundError
 from app.models.client import ClientCreate, ClientUpdate
-from app.models.oin import Oin
+from app.models.external_id import ExternalId
 from app.models.organization import OrganizationCreate, OrganizationUpdate
 from app.services.client import ClientService
 from app.services.organization import OrganizationService
 from tests.conftest import TEST_OIN, TEST_OIN_2, TEST_ORG_NAME
 
-SECOND_ORG_REG_ID = Oin("00000099000000008000")
+SECOND_ORG_REG_ID = ExternalId("oin:00000099000000008000")
 SECOND_ORG_NAME = "Second Test Organization"
 
 

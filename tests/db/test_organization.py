@@ -4,7 +4,7 @@ from uuid import uuid4
 from app.db.models.organization import OrganizationEntity
 from app.db.repository.organization import OrganizationRepository
 from app.db.session import DbSession
-from app.models.oin import Oin
+from app.models.external_id import ExternalId
 from tests.conftest import TEST_EXTERNAL_ID
 
 
@@ -44,7 +44,7 @@ def test_get_many_returns_all(
     organization_repository: OrganizationRepository,
     persisted_organization: OrganizationEntity,
 ) -> None:
-    entity_2 = OrganizationEntity(external_id=Oin("00000099000000002000"), name="Another Organization")
+    entity_2 = OrganizationEntity(external_id=ExternalId("oin:00000099000000002000"), name="Another Organization")
     organization_repository.add_one(persisted_organization)
     organization_repository.add_one(entity_2)
     assert len(organization_repository.get_many()) == 2
@@ -54,7 +54,7 @@ def test_get_many_filters_by_external_id(
     organization_repository: OrganizationRepository,
     persisted_organization: OrganizationEntity,
 ) -> None:
-    entity_2 = OrganizationEntity(external_id=Oin("00000099000000002000"), name="Another Organization")
+    entity_2 = OrganizationEntity(external_id=ExternalId("oin:00000099000000002000"), name="Another Organization")
     organization_repository.add_one(entity_2)
     results = organization_repository.get_many(external_id=TEST_EXTERNAL_ID)
     assert len(results) == 1
@@ -90,3 +90,21 @@ def test_accessing_clients_raises_lazy_load(
     result = organization_repository.get_one(persisted_organization.id)
     assert result is not None
     assert result.clients == []
+
+
+def test_get_many_filters_by_ura_and_kvk_external_ids(
+    organization_repository: OrganizationRepository,
+    db_session: DbSession,
+) -> None:
+    ura = OrganizationEntity(external_id=ExternalId("ura:12345678"), name="URA Organization")
+    kvk = OrganizationEntity(external_id=ExternalId("kvk:12345678"), name="KVK Organization")
+    organization_repository.add_one(ura)
+    organization_repository.add_one(kvk)
+    db_session.commit()
+
+    assert [o.name for o in organization_repository.get_many(external_id=ExternalId("ura:12345678"))] == [
+        "URA Organization"
+    ]
+    assert [o.name for o in organization_repository.get_many(external_id=ExternalId("kvk:12345678"))] == [
+        "KVK Organization"
+    ]

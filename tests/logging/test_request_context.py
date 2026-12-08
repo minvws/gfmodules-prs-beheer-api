@@ -21,6 +21,7 @@ from app.logging.context import (
     set_organization_log_context,
 )
 from app.models.certificate import CertificateFields
+from app.models.external_id import ExternalId
 from app.routers.client import router as client_router
 from app.routers.organization import router as organization_router
 from app.services.certificate import CertificateService
@@ -74,7 +75,8 @@ def test_a_request_logs_the_actor_and_only_the_entities_it_works_on(
         organization_url = f"/organizations/{organization['id']}"
         client = api.post(f"{organization_url}/clients", json=client_body).json()
         certificate = certificate_service.create_one(
-            UUID(organization["id"]), CertificateFields(organization_identifier=CERTIFICATE_OIN, domain="a.example.org")
+            UUID(organization["id"]),
+            CertificateFields(organization_identifier=ExternalId(f"oin:{CERTIFICATE_OIN}"), domain="a.example.org"),
         )
         client_url = f"{organization_url}/clients/{client['id']}"
         api.put(client_url, json={**client_body, "certificates": [str(certificate.id)], "deleted": False})
@@ -85,9 +87,9 @@ def test_a_request_logs_the_actor_and_only_the_entities_it_works_on(
     assert [tuple(message.get(field) for field in FIELDS) for message in accessed] == [
         (ADMINISTRATOR, str(TEST_OIN), TEST_ORG_NAME, None, None, 201),
         (ADMINISTRATOR, str(TEST_OIN), TEST_ORG_NAME, None, TEST_COMMON_NAME, 201),
-        (ADMINISTRATOR, str(TEST_OIN), TEST_ORG_NAME, CERTIFICATE_OIN, TEST_COMMON_NAME, 200),
+        (ADMINISTRATOR, str(TEST_OIN), TEST_ORG_NAME, f"oin:{CERTIFICATE_OIN}", TEST_COMMON_NAME, 200),
         (ADMINISTRATOR, str(TEST_OIN), RENAMED, None, None, 200),
-        (ADMINISTRATOR, str(TEST_OIN), RENAMED, CERTIFICATE_OIN, TEST_COMMON_NAME, 200),
+        (ADMINISTRATOR, str(TEST_OIN), RENAMED, f"oin:{CERTIFICATE_OIN}", TEST_COMMON_NAME, 200),
         (ADMINISTRATOR, str(TEST_OIN), RENAMED, None, None, 200),
     ]
 

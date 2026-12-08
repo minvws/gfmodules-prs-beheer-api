@@ -30,15 +30,15 @@ from app.models.client import (
     ResolveRequest,
     ResolveResponse,
 )
-from app.models.oin import Oin
+from app.models.external_id import ExternalId
 from app.models.organization import OrganizationCreate
 from app.services.certificate import CertificateService
 from app.services.client import ClientService
 from app.services.organization import OrganizationService
 from tests.conftest import TEST_EXTERNAL_ID, TEST_OIN, TEST_OIN_2, TEST_ORG_NAME
 
-ALT_OIN = Oin("00000099000000002000")
-SCOPED_ORG_REGISTER_ID = Oin("00000099000000007000")
+ALT_OIN = ExternalId("oin:00000099000000002000")
+SCOPED_ORG_REGISTER_ID = ExternalId("oin:00000099000000007000")
 
 
 def test_create_one_should_succeed(
@@ -330,15 +330,15 @@ def test_resolve(
     client_service: ClientService,
     certificate_service: CertificateService,
     persisted_client_entity: ClientEntity,
-    organization_external_id: Oin,
+    organization_external_id: ExternalId,
     certificate_domains: list[str],
-    certificate_organization_identifier: Oin,
+    certificate_organization_identifier: ExternalId,
     resolve_response: ResolveResponse | None,
 ) -> None:
     certificate = certificate_service.create_one(
         persisted_client_entity.organization_id,
         CertificateFields(
-            organization_identifier=str(TEST_OIN),
+            organization_identifier=TEST_OIN,
             domain="domain.example.com",
         ),
     )
@@ -357,7 +357,7 @@ def test_resolve(
         client_id=persisted_client_entity.id,
         organization_external_id=organization_external_id,
         certificate_domains=certificate_domains,
-        certificate_organization_identifier=str(certificate_organization_identifier),
+        certificate_organization_identifier=certificate_organization_identifier,
     )
     if not resolve_response:
         with pytest.raises(ClientAuthorizationNotFoundError):
@@ -388,7 +388,7 @@ def test_resolve_should_reject_deleted_certificate(
 ) -> None:
     org_id = persisted_client_entity.organization_id
     certificate = certificate_service.create_one(
-        org_id, CertificateFields(organization_identifier=str(TEST_OIN), domain="domain.example.com")
+        org_id, CertificateFields(organization_identifier=TEST_OIN, domain="domain.example.com")
     )
     _link_certificates(client_service, persisted_client_entity, [certificate.id])
     certificate_service.delete_one(org_id, certificate.id)
@@ -397,7 +397,7 @@ def test_resolve_should_reject_deleted_certificate(
         client_id=persisted_client_entity.id,
         organization_external_id=TEST_EXTERNAL_ID,
         certificate_domains=["domain.example.com"],
-        certificate_organization_identifier=str(TEST_OIN),
+        certificate_organization_identifier=TEST_OIN,
     )
 
     with pytest.raises(ClientAuthorizationNotFoundError):
@@ -412,10 +412,10 @@ def test_resolve_should_match_active_certificate_when_another_is_deleted(
 ) -> None:
     org_id = persisted_client_entity.organization_id
     deleted = certificate_service.create_one(
-        org_id, CertificateFields(organization_identifier=str(TEST_OIN), domain="deleted.example.com")
+        org_id, CertificateFields(organization_identifier=TEST_OIN, domain="deleted.example.com")
     )
     active = certificate_service.create_one(
-        org_id, CertificateFields(organization_identifier=str(TEST_OIN), domain="active.example.com")
+        org_id, CertificateFields(organization_identifier=TEST_OIN, domain="active.example.com")
     )
     _link_certificates(client_service, persisted_client_entity, [deleted.id, active.id])
     certificate_service.delete_one(org_id, deleted.id)
@@ -436,7 +436,7 @@ def test_resolve_should_match_active_certificate_when_another_is_deleted(
             client_id=persisted_client_entity.id,
             organization_external_id=TEST_EXTERNAL_ID,
             certificate_domains=["deleted.example.com", "active.example.com"],
-            certificate_organization_identifier=str(TEST_OIN),
+            certificate_organization_identifier=TEST_OIN,
         )
     )
     assert resolved.matched_domain == "active.example.com"
@@ -450,7 +450,7 @@ def test_resolve_should_reject_client_of_deleted_organization(
 ) -> None:
     org_id = persisted_client_entity.organization_id
     certificate = certificate_service.create_one(
-        org_id, CertificateFields(organization_identifier=str(TEST_OIN), domain="domain.example.com")
+        org_id, CertificateFields(organization_identifier=TEST_OIN, domain="domain.example.com")
     )
     _link_certificates(client_service, persisted_client_entity, [certificate.id])
     # Deleting an organization with active clients is refused by the service, but may exist from before that check
@@ -461,7 +461,7 @@ def test_resolve_should_reject_client_of_deleted_organization(
         client_id=persisted_client_entity.id,
         organization_external_id=TEST_EXTERNAL_ID,
         certificate_domains=["domain.example.com"],
-        certificate_organization_identifier=str(TEST_OIN),
+        certificate_organization_identifier=TEST_OIN,
     )
 
     with pytest.raises(ClientAuthorizationNotFoundError):
@@ -478,7 +478,7 @@ def _unusable_certificate_id(
         return uuid4()
     if kind == "deleted":
         deleted = certificate_service.create_one(
-            organization_id, CertificateFields(organization_identifier=str(TEST_OIN), domain="deleted.example.com")
+            organization_id, CertificateFields(organization_identifier=TEST_OIN, domain="deleted.example.com")
         )
         certificate_service.delete_one(organization_id, deleted.id)
         return deleted.id
@@ -492,7 +492,7 @@ def _unusable_certificate_id(
         )
     )
     return certificate_service.create_one(
-        other_org.id, CertificateFields(organization_identifier=str(TEST_OIN), domain="other.example.com")
+        other_org.id, CertificateFields(organization_identifier=TEST_OIN, domain="other.example.com")
     ).id
 
 
@@ -528,7 +528,7 @@ def test_update_one_should_reject_unusable_certificate(
 ) -> None:
     org_id = persisted_client_entity.organization_id
     linked = certificate_service.create_one(
-        org_id, CertificateFields(organization_identifier=str(TEST_OIN), domain="linked.example.com")
+        org_id, CertificateFields(organization_identifier=TEST_OIN, domain="linked.example.com")
     )
     _link_certificates(client_service, persisted_client_entity, [linked.id])
     target_id = _unusable_certificate_id(kind, certificate_service, organization_service, org_id)
@@ -547,7 +547,7 @@ def test_create_and_update_should_accept_duplicate_certificate_ids(
 ) -> None:
     certificate = certificate_service.create_one(
         persisted_organization.id,
-        CertificateFields(organization_identifier=str(TEST_OIN), domain="domain.example.com"),
+        CertificateFields(organization_identifier=TEST_OIN, domain="domain.example.com"),
     )
 
     created = client_service.create_one(
